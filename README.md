@@ -1,130 +1,221 @@
 # MovieFrame
 
-[![Python](https://img.shields.io/badge/python-3.9%2B-blue?logo=python)](https://www.python.org/)
-[![Last Commit](https://img.shields.io/github/last-commit/ADiBariya/MovieFrame?logo=github)](https://github.com/ADiBariya/MovieFrame/commits/main)
-[![Issues](https://img.shields.io/github/issues/ADiBariya/MovieFrame?logo=github)](https://github.com/ADiBariya/MovieFrame/issues)
-[![License](https://img.shields.io/github/license/ADiBariya/MovieFrame?logo=github)](LICENSE)
-[![Docker Ready](https://img.shields.io/badge/docker-ready-blue?logo=docker)](Dockerfile)
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Selenium](https://img.shields.io/badge/Selenium-Automation-43B02A?logo=selenium&logoColor=white)](https://www.selenium.dev/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-supported-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Platform](https://img.shields.io/badge/Platform-Railway-0B0D0E?logo=railway&logoColor=white)](https://railway.app/)
+[![Issues](https://img.shields.io/github/issues/ADiBariya/MovieFrame)](https://github.com/ADiBariya/MovieFrame/issues)
+[![Last Commit](https://img.shields.io/github/last-commit/ADiBariya/MovieFrame)](https://github.com/ADiBariya/MovieFrame/commits/main)
 
-> **MovieFrame** is an automated Twitter bot that discovers cinematic frames from [Film Grab](https://film-grab.com/), avoids duplicates, and posts them to Twitter at regular intervals.
+MovieFrame is a Python automation project that scrapes cinematic frames from [film-grab.com](https://film-grab.com), prepares images for posting, and publishes them to X (Twitter) using Selenium browser automation.
 
----
+It includes duplicate detection, persistent post tracking, and deployment-ready configuration for container platforms such as Railway.
 
-## ✨ Features
+## Table of Contents
 
-- Scrapes movie frames, titles, directors, and years from **film-grab.com**
-- Downloads, processes, and deduplicates frames using image hashing
-- Creates and posts tweets via [Selenium](https://www.selenium.dev/) automation
-- Manages posting state with MongoDB and local JSON for history
-- Logs all operations; robust to common network and scraping issues
-- Docker-ready for simple deployment
+- [Overview](#overview)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Repository Structure](#repository-structure)
+- [Tech Stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Environment Variables](#environment-variables)
+- [Installation](#installation)
+- [Running Locally](#running-locally)
+- [Running with Docker](#running-with-docker)
+- [Deployment (Railway)](#deployment-railway)
+- [How Duplicate Prevention Works](#how-duplicate-prevention-works)
+- [Troubleshooting](#troubleshooting)
+- [Security Notes](#security-notes)
+- [Contributing](#contributing)
 
----
+## Overview
 
-## 🗂️ Project Structure
+The bot workflow is:
 
-```
+1. Crawl movie posts from FilmGrab.
+2. Extract frame image URLs.
+3. Skip already-used frames using hash-based tracking.
+4. Download and optimize one frame image.
+5. Open X compose flow with Selenium.
+6. Upload image and post tweet text.
+7. Store post hash in MongoDB/local tracking to avoid reposting.
+
+## Features
+
+- FilmGrab scraping for movie frames
+- Automatic random frame selection from scraped posts
+- Image normalization and compression before upload
+- X posting automation using Chromium + Selenium
+- Cookie-based login flow for automated posting
+- Duplicate post prevention using deterministic hashes
+- Persistent storage support with MongoDB
+- Container-ready runtime with Docker
+- Railway deployment config included
+
+## Architecture
+
+- `main.py` orchestrates crawling, selection, image download, and the main execution loop.
+- `movie.py` provides structured scraping helpers (`FilmFrame` dataclass + extraction logic).
+- `twitter_poster.py` handles Selenium browser automation and posting to X.
+- `posted.json` / MongoDB collection keeps track of posted content hashes.
+
+## Repository Structure
+
+```text
 .
-├── main.py              # Main bot orchestration (scraping, posting)
-├── movie.py             # Movie frame scraping utility
-├── dupli.py             # Deduplication helpers via JSON
-├── twitter_poster.py    # Twitter automation (Selenium, MongoDB)
-├── requirements.txt     # Python dependencies
-├── Dockerfile           # Containerization setup
-├── railway.toml         # [Deployment config for Railway]
-├── posted.json          # (Generated) Tracks posted frames
-├── twitter_cookies.json # (Required) For Twitter session auth
-├── .env.example         # ENV config template
-└── logs/                # Log files output
+├── .env.example
+├── .gitignore
+├── Dockerfile
+├── main.py
+├── movie.py
+├── twitter_poster.py
+├── dupli.py
+├── posted.json
+├── railway.toml
+├── requirements.txt
+├── twitter_cookies.txt
+└── README.md
 ```
 
----
+## Tech Stack
 
-## Quick Start
+- Python 3.11+
+- Selenium (Chromium WebDriver automation)
+- BeautifulSoup4 (HTML parsing)
+- Requests (HTTP client)
+- Pillow (image processing)
+- python-dotenv (environment loading)
+- PyMongo (post tracking backend)
+- Docker (container packaging)
 
-### 1. Clone and Setup
+## Prerequisites
+
+- Python 3.11 or newer
+- Chromium and ChromeDriver (if running outside Docker)
+- Valid X session cookies for automated login
+- Optional: MongoDB database for post deduplication storage
+
+## Environment Variables
+
+Create a `.env` file from `.env.example`:
+
+```bash
+cp .env.example .env
+```
+
+Example configuration:
+
+```dotenv
+NVIDIA_API_KEY=your-nvidia-api-key-here
+TWITTER_API_KEY=your-api-key
+TWITTER_API_SECRET=your-api-secret
+TWITTER_ACCESS_TOKEN=your-access-token
+TWITTER_ACCESS_SECRET=your-access-token-secret
+TWITTER_BEARER_TOKEN=your-bearer-token
+REDDIT_CLIENT_ID=your-reddit-client-id
+REDDIT_CLIENT_SECRET=your-reddit-client-secret
+TRENDS_GEO=IN
+POST_INTERVAL_HOURS=1
+MONGO_URI=your-mongodb-uri
+PROXY=
+```
+
+Note: not all variables are required for every code path. The active posting flow relies primarily on Selenium cookies and optional MongoDB persistence.
+
+## Installation
 
 ```bash
 git clone https://github.com/ADiBariya/MovieFrame.git
 cd MovieFrame
-python -m venv venv
-source venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env
 ```
 
-Edit `.env` to set your MongoDB URI and optional proxy.
-
-### 2. Twitter Cookies
-
-- Use Chrome or Firefox to export Twitter cookies as a `.json` file
-- Save as `twitter_cookies.json` in the project root
-
-### 3. Run Locally
+## Running Locally
 
 ```bash
 python main.py
 ```
 
-The bot will scrape frames and post every 3 hours. Ensure Chrome/Chromium and ChromeDriver are installed and available in the expected paths for Selenium.
+The runtime loop executes a posting cycle and then waits three hours before retrying.
 
-### 4. Docker Deployment
+## Running with Docker
+
+Build image:
 
 ```bash
-docker build -t movieframe-bot .
-docker run -d --env-file .env -v "$(pwd)/twitter_cookies.json:/app/twitter_cookies.json" movieframe-bot
+docker build -t movieframe:latest .
 ```
 
----
+Run container:
 
-## ⚙️ Configuration
+```bash
+docker run --env-file .env -v $(pwd)/logs:/app/logs movieframe:latest
+```
 
-Set environment variables in your `.env`:
-- `MONGO_URI`: MongoDB connection string
-- `PROXY`: (optional) HTTP proxy for network requests
+If you use cookie files or local state files, mount them into the container as needed.
 
----
+## Deployment (Railway)
 
-## Dependencies
+This repository includes `railway.toml` configured to:
 
-- **Python** >= 3.9
-- `requests`, `beautifulsoup4`, `selenium`, `pillow`
-- `python-dotenv`, `pymongo`
-- Chrome/Chromium + ChromeDriver for Selenium
+- Build from `Dockerfile`
+- Start with `python main.py`
+- Restart on failure
 
-See `requirements.txt` for full list.
+Typical Railway flow:
 
----
+1. Create a Railway project.
+2. Connect this GitHub repository.
+3. Add required environment variables.
+4. Deploy.
 
-##  How it Works
+## How Duplicate Prevention Works
 
-1. **Frame Discovery:** Scrapes posts from film-grab.com, parses movie info and available frames.
-2. **Deduplication:** Each frame URL is hashed and checked against the posted database.
-3. **Image Processing:** Frame images are downloaded and normalized.
-4. **Twitter Automation:** Uses Selenium to log in and post via Twitter's web interface.
-5. **Persistence:** Posts are tracked in MongoDB and backed up with JSON.
-6. **Scheduling:** The bot runs indefinitely, posting at fixed intervals.
+MovieFrame avoids reposting with hash-based checks:
 
----
+- A hash is generated from image path + tweet text (and/or source URL flow).
+- Existing hashes are checked in storage (`posted` collection or local JSON).
+- If hash exists, the post is skipped.
+- On successful post, hash is persisted.
 
-## Disclaimer
+## Troubleshooting
 
-This bot is for educational/archival purposes. Respect site usage and Twitter's automation policies.
+- Selenium cannot locate browser or driver
+  - Ensure Chromium and ChromeDriver are installed and paths are valid.
+  - Docker is recommended for consistent runtime setup.
 
----
+- Redirected to login on X
+  - Refresh and export valid cookies again.
+  - Ensure cookie domain and flags are compatible.
 
-## 📄 License
+- Image upload fails
+  - Confirm downloaded file exists and is valid.
+  - Check network restrictions or proxy settings.
 
-[MIT](LICENSE)
+- No frames found during scraping
+  - FilmGrab markup may have changed.
+  - Update selectors in scraping functions.
 
----
+## Security Notes
+
+- Do not commit `.env` or private credentials.
+- Do not commit active session cookies.
+- Rotate credentials regularly.
+- Use least-privilege database/API access.
 
 ## Contributing
 
-Feel free to open an issue or submit a pull request!
+Contributions are welcome:
+
+1. Fork the repository
+2. Create a feature branch
+3. Make focused changes
+4. Open a pull request with clear context
 
 ---
 
-## 👤 Author
-
-- [ADiBariya](https://github.com/ADiBariya)
+For future improvements, consider adding tests, consolidating duplicate logic between modules, and extracting constants/config into a shared configuration module.
